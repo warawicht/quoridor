@@ -1,0 +1,1562 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quoridor (ควอริดอร์) — เกมวางรั้วดักทาง</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --surface: #ffffff;
+      --surface-soft: #faf8f4;
+      --border: #e2dcd0;
+      --ink: #231f1d;
+      --muted: #6e655f;
+      --board-frame: #3a2e28;
+      --board-bg: #2c221d;
+      --cell-bg: #efe8da;
+      --cell-hover: #e5dac5;
+      --groove-bg: #362a24;
+      --wall-color: #c87d32;
+      --wall-border: #8f5319;
+      --wall-preview-ok: rgba(37, 99, 235, 0.55);
+      --wall-preview-bad: rgba(220, 38, 38, 0.55);
+      --brand: #2c221d;
+      --brand-ink: #ffffff;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --radius: 14px;
+      --shadow: 0 4px 16px rgba(35, 31, 29, 0.08), 0 1px 3px rgba(35, 31, 29, 0.06);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--board-frame);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .brand-mark::before {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #e14d43;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+    }
+
+    .brand-mark::after {
+      content: "";
+      position: absolute;
+      bottom: 6px;
+      width: 22px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--wall-color);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .mode-group.hidden {
+      display: none;
+    }
+
+    .mode-btn {
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .mode-btn:hover {
+      color: var(--ink);
+    }
+
+    .mode-btn.active {
+      background: var(--brand);
+      color: var(--brand-ink);
+    }
+
+    .btn {
+      font: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-soft);
+      border-color: #cfc7b8;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn:focus-visible,
+    .mode-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: var(--brand-ink);
+      border-color: var(--brand);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #42342d;
+      border-color: #42342d;
+    }
+
+    /* Main Layout */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (min-width: 860px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1fr) 330px;
+      }
+    }
+
+    /* Board Section */
+    .board-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .board-wrapper {
+      width: 100%;
+      max-width: 560px;
+      aspect-ratio: 1 / 1;
+      background: var(--board-frame);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(35, 31, 29, 0.16);
+      position: relative;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Goal edge indicators */
+    .goal-edge {
+      position: absolute;
+      border-radius: 3px;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    .goal-edge.top {
+      top: 4px;
+      left: 16px;
+      right: 16px;
+      height: 4px;
+    }
+
+    .goal-edge.bottom {
+      bottom: 4px;
+      left: 16px;
+      right: 16px;
+      height: 4px;
+    }
+
+    .goal-edge.left {
+      left: 4px;
+      top: 16px;
+      bottom: 16px;
+      width: 4px;
+    }
+
+    .goal-edge.right {
+      right: 4px;
+      top: 16px;
+      bottom: 16px;
+      width: 4px;
+    }
+
+    /* 17x17 Grid: 9 cells + 8 grooves */
+    .board-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr 0.24fr) 1fr;
+      grid-template-rows: repeat(8, 1fr 0.24fr) 1fr;
+      background: var(--groove-bg);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .cell {
+      background: var(--cell-bg);
+      border-radius: 3px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s;
+    }
+
+    .cell.valid-move {
+      cursor: pointer;
+      background: #e2ebd8;
+    }
+
+    .cell.valid-move:hover {
+      background: #cfe2bc;
+    }
+
+    .cell.valid-move::after {
+      content: "";
+      width: 34%;
+      height: 34%;
+      border-radius: 50%;
+      background: rgba(22, 163, 74, 0.45);
+      border: 2px solid rgba(22, 163, 74, 0.75);
+      transition: transform 0.12s;
+    }
+
+    .cell.valid-move:hover::after {
+      transform: scale(1.18);
+    }
+
+    .groove {
+      background: transparent;
+      position: relative;
+    }
+
+    .groove.wall-target {
+      cursor: pointer;
+    }
+
+    /* Placed & preview walls */
+    .wall-piece {
+      position: absolute;
+      background: linear-gradient(145deg, #d68b3e, #a8621d);
+      border: 1px solid var(--wall-border);
+      border-radius: 3px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .wall-piece.preview-ok {
+      background: var(--wall-preview-ok);
+      border-color: rgba(37, 99, 235, 0.9);
+      box-shadow: none;
+      z-index: 6;
+    }
+
+    .wall-piece.preview-bad {
+      background: var(--wall-preview-bad);
+      border-color: rgba(220, 38, 38, 0.9);
+      box-shadow: none;
+      z-index: 6;
+    }
+
+    /* Pawns */
+    .pawn {
+      width: 68%;
+      height: 68%;
+      border-radius: 50%;
+      position: relative;
+      z-index: 4;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.4);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      transition: transform 0.18s ease;
+    }
+
+    .pawn.active-turn {
+      animation: pulse-pawn 1.6s infinite ease-in-out;
+    }
+
+    @keyframes pulse-pawn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.09); }
+    }
+
+    /* Sidebar Panel */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      margin: 0 0 12px 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    /* Turn & Status Banner */
+    .status-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .turn-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .turn-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 2px solid rgba(0, 0, 0, 0.15);
+    }
+
+    .status-hint {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .status-error {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 0.83rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .status-error.visible {
+      display: block;
+    }
+
+    /* Action Mode Selector */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .action-btn {
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.15s;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      border-color: #bfb5a4;
+      background: var(--surface-soft);
+    }
+
+    .action-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: #78350f;
+    }
+
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .kbd {
+      font-size: 0.74rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Player List */
+    .players-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .player-row.current {
+      border-color: var(--brand);
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .player-badge {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .player-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .player-goal {
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .wall-count {
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: var(--bg);
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    /* Victory Overlay */
+    .victory-banner {
+      display: none;
+      width: 100%;
+      max-width: 560px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: #ecfdf5;
+      border: 1.5px solid #10b981;
+      color: #065f46;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .victory-banner.visible {
+      display: flex;
+    }
+
+    .victory-banner h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .victory-banner p {
+      margin: 2px 0 0 0;
+      font-size: 0.85rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 16, 14, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      max-width: 520px;
+      width: 100%;
+      max-height: 85vh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .modal ul {
+      margin: 8px 0 14px 0;
+      padding-left: 20px;
+      font-size: 0.92rem;
+    }
+
+    .modal li {
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>Quoridor (ควอริดอร์)</h1>
+          <p>เกมวางรั้วดักทางบนกระดาน 9×9</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="mode-group" role="group" aria-label="เลือกโหมดการเล่น">
+          <button class="mode-btn active" data-mode="ai">เล่นกับบอท</button>
+          <button class="mode-btn" data-mode="2p">2 คน</button>
+          <button class="mode-btn" data-mode="4p">4 คน</button>
+        </div>
+        <div class="mode-group" id="ai-diff-group" role="group" aria-label="ระดับความยากของบอท">
+          <button class="mode-btn" data-diff="easy">ง่าย</button>
+          <button class="mode-btn" data-diff="medium">ปานกลาง</button>
+          <button class="mode-btn active" data-diff="hard">เซียน</button>
+        </div>
+        <button class="btn" id="btn-rules">กติกา</button>
+        <button class="btn btn-primary" id="btn-new-game">เริ่มใหม่</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="board-card" aria-label="กระดานเกม Quoridor">
+        <div class="victory-banner" id="victory-banner" role="status">
+          <div>
+            <h2 id="victory-title">จบเกม!</h2>
+            <p id="victory-subtitle"></p>
+          </div>
+          <button class="btn btn-primary" id="btn-play-again">เล่นอีกครั้ง</button>
+        </div>
+
+        <div class="board-wrapper" id="board-wrapper">
+          <div class="board-grid" id="board-grid"></div>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <div class="card">
+          <div class="status-box">
+            <div class="turn-row">
+              <span class="turn-dot" id="turn-dot"></span>
+              <span id="turn-label">ตาของ: ผู้เล่น 1</span>
+            </div>
+            <div class="status-hint" id="status-hint">เลือกช่องสีเขียวเพื่อเดินหมาก หรือเปลี่ยนโหมดเป็นวางรั้ว</div>
+            <div class="status-error" id="status-error" role="alert"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">การกระทำในเทิร์นนี้</h2>
+          <div class="action-grid">
+            <button class="action-btn active" id="act-move" data-action="move">
+              <span>เดินหมาก (1 ช่อง / กระโดด)</span>
+              <span class="kbd">M</span>
+            </button>
+            <button class="action-btn" id="act-wall-h" data-action="H">
+              <span>วางรั้วแนวนอน (—)</span>
+              <span class="kbd">H</span>
+            </button>
+            <button class="action-btn" id="act-wall-v" data-action="V">
+              <span>วางรั้วแนวตั้ง (|)</span>
+              <span class="kbd">V</span>
+            </button>
+          </div>
+          <div style="margin-top: 10px; display: flex; gap: 8px;">
+            <button class="btn" id="btn-undo" style="flex: 1;" disabled>ย้อนกลับ (Undo)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">ผู้เล่น &amp; รั้วคงเหลือ</h2>
+          <div class="players-list" id="players-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Rules Modal -->
+  <div class="modal-backdrop" id="rules-modal" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="rules-title">กติกาเกม Quoridor (ควอริดอร์)</h2>
+        <button class="btn" id="btn-close-rules">ปิด</button>
+      </div>
+      <ul>
+        <li><strong>เป้าหมาย:</strong> พาหมากของคุณเดินข้ามไปถึงแถวเส้นชัยฝั่งตรงข้ามให้ได้ก่อน</li>
+        <li><strong>ใน 1 เทิร์นเลือกทำได้ 1 อย่าง:</strong>
+          <ul>
+            <li><strong>เดินหมาก:</strong> ขยับขึ้น/ลง/ซ้าย/ขวา 1 ช่อง (ห้ามเดินทะลุรั้ว)</li>
+            <li><strong>กระโดดข้ามหมาก:</strong> หากมีหมากอื่นขวางหน้าและไม่มีรั้วกั้น สามารถกระโดดข้ามไปด้านหลังได้ หรือหากมีรั้ว/ขอบกระดานอยู่หลังหมากนั้น สามารถกระโดดเฉียงซ้าย/ขวาแทนได้</li>
+            <li><strong>วางรั้ว:</strong> วางรั้วยาว 2 ช่องเพื่อขวางทางคู่แข่ง (2 คนได้คนละ 10 อัน, 4 คนได้คนละ 5 อัน) รั้วที่วางแล้วห้ามย้าย</li>
+          </ul>
+        </li>
+        <li><strong>กฎเหล็กห้ามปิดตาย:</strong> ห้ามวางรั้วปิดทางจนผู้เล่นคนใดคนหนึ่งไม่สามารถเดินไปถึงเส้นชัยได้เลย (ต้องเหลือทางออกอย่างน้อย 1 เส้นทางเสมอ)</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const BOARD_SIZE = 9;
+      const PLAYER_CONFIGS = {
+        2: [
+          { id: 0, name: 'ผู้เล่น 1 (คุณ)', color: '#d9483b', goalType: 'row', goalVal: 0, start: { r: 8, c: 4 }, goalLabel: 'เส้นชัย: แถวบนสุด', edge: 'top' },
+          { id: 1, name: 'ผู้เล่น 2', color: '#2563eb', goalType: 'row', goalVal: 8, start: { r: 0, c: 4 }, goalLabel: 'เส้นชัย: แถวล่างสุด', edge: 'bottom' }
+        ],
+        4: [
+          { id: 0, name: 'ผู้เล่น 1', color: '#d9483b', goalType: 'row', goalVal: 0, start: { r: 8, c: 4 }, goalLabel: 'เส้นชัย: บน', edge: 'top' },
+          { id: 1, name: 'ผู้เล่น 2', color: '#2563eb', goalType: 'col', goalVal: 8, start: { r: 4, c: 0 }, goalLabel: 'เส้นชัย: ขวา', edge: 'right' },
+          { id: 2, name: 'ผู้เล่น 3', color: '#16a34a', goalType: 'row', goalVal: 8, start: { r: 0, c: 4 }, goalLabel: 'เส้นชัย: ล่าง', edge: 'bottom' },
+          { id: 3, name: 'ผู้เล่น 4', color: '#d97706', goalType: 'col', goalVal: 0, start: { r: 4, c: 8 }, goalLabel: 'เส้นชัย: ซ้าย', edge: 'left' }
+        ]
+      };
+
+      let gameMode = 'ai'; // 'ai' | '2p' | '4p'
+      let aiDifficulty = 'hard'; // 'easy' | 'medium' | 'hard'
+      let players = [];
+      let walls = []; // { r, c, orient: 'H' | 'V' } where r,c in 0..7
+      let currentTurn = 0;
+      let actionMode = 'move'; // 'move' | 'H' | 'V'
+      let winner = null;
+      let history = [];
+      let hoverWall = null; // { r, c, orient }
+      let aiThinking = false;
+      let aiTimeout = null;
+
+      // DOM elements
+      const boardWrapper = document.getElementById('board-wrapper');
+      const boardGrid = document.getElementById('board-grid');
+      const turnDot = document.getElementById('turn-dot');
+      const turnLabel = document.getElementById('turn-label');
+      const statusHint = document.getElementById('status-hint');
+      const statusError = document.getElementById('status-error');
+      const playersList = document.getElementById('players-list');
+      const victoryBanner = document.getElementById('victory-banner');
+      const victoryTitle = document.getElementById('victory-title');
+      const victorySubtitle = document.getElementById('victory-subtitle');
+      const btnUndo = document.getElementById('btn-undo');
+      const rulesModal = document.getElementById('rules-modal');
+      const aiDiffGroup = document.getElementById('ai-diff-group');
+
+      function initGame(mode = gameMode) {
+        if (aiTimeout) {
+          clearTimeout(aiTimeout);
+          aiTimeout = null;
+        }
+        aiThinking = false;
+        gameMode = mode;
+        aiDiffGroup.classList.toggle('hidden', mode !== 'ai');
+
+        const count = mode === '4p' ? 4 : 2;
+        const wallQuota = count === 2 ? 10 : 5;
+        const diffLabel = aiDifficulty === 'easy' ? 'ง่าย' : (aiDifficulty === 'medium' ? 'ปานกลาง' : 'เซียน');
+        players = PLAYER_CONFIGS[count].map((cfg, idx) => ({
+          ...cfg,
+          name: mode === 'ai' && idx === 1 ? `บอท (${diffLabel})` : (mode === '2p' && idx === 0 ? 'ผู้เล่น 1' : cfg.name),
+          isAI: mode === 'ai' && idx === 1,
+          r: cfg.start.r,
+          c: cfg.start.c,
+          wallsLeft: wallQuota
+        }));
+        walls = [];
+        currentTurn = 0;
+        actionMode = 'move';
+        winner = null;
+        history = [];
+        hoverWall = null;
+        clearError();
+        renderAll();
+      }
+
+      function cloneState() {
+        return {
+          players: players.map(p => ({ ...p })),
+          walls: walls.map(w => ({ ...w })),
+          currentTurn,
+          winner
+        };
+      }
+
+      function saveHistory() {
+        history.push(cloneState());
+      }
+
+      function undo() {
+        if (aiThinking || history.length === 0) return;
+        let steps = (gameMode === 'ai' && history.length >= 2 && currentTurn === 0 && !winner) ? 2 : 1;
+        if (gameMode === 'ai' && winner !== null && players[winner].isAI && history.length >= 2) {
+          steps = 2;
+        }
+        let prev = null;
+        for (let i = 0; i < steps && history.length > 0; i++) {
+          prev = history.pop();
+        }
+        if (!prev) return;
+        players = prev.players;
+        walls = prev.walls;
+        currentTurn = prev.currentTurn;
+        winner = prev.winner;
+        actionMode = 'move';
+        hoverWall = null;
+        clearError();
+        renderAll();
+      }
+
+      function showError(msg) {
+        statusError.textContent = msg;
+        statusError.classList.add('visible');
+      }
+
+      function clearError() {
+        statusError.textContent = '';
+        statusError.classList.remove('visible');
+      }
+
+      function isBlockedByWall(r1, c1, r2, c2, wallList = walls) {
+        if (r2 < 0 || r2 >= BOARD_SIZE || c2 < 0 || c2 >= BOARD_SIZE) return true;
+        if (r1 === r2) {
+          const minC = Math.min(c1, c2);
+          return wallList.some(w => w.orient === 'V' && w.c === minC && (w.r === r1 || w.r === r1 - 1));
+        } else if (c1 === c2) {
+          const minR = Math.min(r1, r2);
+          return wallList.some(w => w.orient === 'H' && w.r === minR && (w.c === c1 || w.c === c1 - 1));
+        }
+        return true;
+      }
+
+      function isOccupied(r, c, playerList = players) {
+        return playerList.some(p => p.r === r && p.c === c);
+      }
+
+      function getValidMoves(playerIdx, playerList = players, wallList = walls) {
+        const p = playerList[playerIdx];
+        const dirs = [
+          { dr: -1, dc: 0 },
+          { dr: 1, dc: 0 },
+          { dr: 0, dc: -1 },
+          { dr: 0, dc: 1 }
+        ];
+        const moves = [];
+
+        for (const { dr, dc } of dirs) {
+          const nr = p.r + dr;
+          const nc = p.c + dc;
+          if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) continue;
+          if (isBlockedByWall(p.r, p.c, nr, nc, wallList)) continue;
+
+          if (!isOccupied(nr, nc, playerList)) {
+            moves.push({ r: nr, c: nc });
+          } else {
+            const jr = nr + dr;
+            const jc = nc + dc;
+            if (
+              jr >= 0 && jr < BOARD_SIZE && jc >= 0 && jc < BOARD_SIZE &&
+              !isBlockedByWall(nr, nc, jr, jc, wallList) &&
+              !isOccupied(jr, jc, playerList)
+            ) {
+              moves.push({ r: jr, c: jc });
+            } else {
+              const sideDirs = dr !== 0
+                ? [{ dr: 0, dc: -1 }, { dr: 0, dc: 1 }]
+                : [{ dr: -1, dc: 0 }, { dr: 1, dc: 0 }];
+              for (const s of sideDirs) {
+                const sr = nr + s.dr;
+                const sc = nc + s.dc;
+                if (
+                  sr >= 0 && sr < BOARD_SIZE && sc >= 0 && sc < BOARD_SIZE &&
+                  !isBlockedByWall(nr, nc, sr, sc, wallList) &&
+                  !isOccupied(sr, sc, playerList)
+                ) {
+                  moves.push({ r: sr, c: sc });
+                }
+              }
+            }
+          }
+        }
+        return moves;
+      }
+
+      function shortestPathDist(player, wallList = walls) {
+        const visited = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(false));
+        const queue = [[player.r, player.c, 0]];
+        visited[player.r][player.c] = true;
+        let head = 0;
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        while (head < queue.length) {
+          const [r, c, d] = queue[head++];
+          if (player.goalType === 'row' && r === player.goalVal) return d;
+          if (player.goalType === 'col' && c === player.goalVal) return d;
+
+          for (const [dr, dc] of dirs) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) continue;
+            if (visited[nr][nc]) continue;
+            if (isBlockedByWall(r, c, nr, nc, wallList)) continue;
+            visited[nr][nc] = true;
+            queue.push([nr, nc, d + 1]);
+          }
+        }
+        return Infinity;
+      }
+
+      function getShortestPathCells(player, wallList = walls) {
+        const visited = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(false));
+        const parent = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+        const queue = [[player.r, player.c]];
+        visited[player.r][player.c] = true;
+        let head = 0;
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        let goalCell = null;
+
+        while (head < queue.length) {
+          const [r, c] = queue[head++];
+          if ((player.goalType === 'row' && r === player.goalVal) ||
+              (player.goalType === 'col' && c === player.goalVal)) {
+            goalCell = [r, c];
+            break;
+          }
+          for (const [dr, dc] of dirs) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr < 0 || nr >= BOARD_SIZE || nc < 0 || nc >= BOARD_SIZE) continue;
+            if (visited[nr][nc]) continue;
+            if (isBlockedByWall(r, c, nr, nc, wallList)) continue;
+            visited[nr][nc] = true;
+            parent[nr][nc] = [r, c];
+            queue.push([nr, nc]);
+          }
+        }
+        if (!goalCell) return [];
+        const path = [];
+        let cur = goalCell;
+        while (cur) {
+          path.push({ r: cur[0], c: cur[1] });
+          cur = parent[cur[0]][cur[1]];
+        }
+        return path.reverse();
+      }
+
+      function wallConflicts(r, c, orient, wallList = walls) {
+        for (const w of wallList) {
+          if (w.r === r && w.c === c) return true;
+          if (w.orient === orient) {
+            if (orient === 'H' && w.r === r && Math.abs(w.c - c) === 1) return true;
+            if (orient === 'V' && w.c === c && Math.abs(w.r - r) === 1) return true;
+          }
+        }
+        return false;
+      }
+
+      function canPlaceWall(r, c, orient) {
+        if (r < 0 || r >= BOARD_SIZE - 1 || c < 0 || c >= BOARD_SIZE - 1) {
+          return { ok: false, reason: 'ตำแหน่งรั้วอยู่นอกกระดาน' };
+        }
+        if (players[currentTurn].wallsLeft <= 0) {
+          return { ok: false, reason: 'คุณใช้รั้วครบหมดแล้ว' };
+        }
+        for (const w of walls) {
+          if (w.r === r && w.c === c) {
+            return { ok: false, reason: 'มีรั้วขวางอยู่ตรงจุดนี้แล้ว' };
+          }
+          if (w.orient === orient) {
+            if (orient === 'H' && w.r === r && Math.abs(w.c - c) === 1) {
+              return { ok: false, reason: 'รั้วซ้อนทับกับรั้วที่มีอยู่' };
+            }
+            if (orient === 'V' && w.c === c && Math.abs(w.r - r) === 1) {
+              return { ok: false, reason: 'รั้วซ้อนทับกับรั้วที่มีอยู่' };
+            }
+          }
+        }
+        const testWalls = [...walls, { r, c, orient }];
+        for (const p of players) {
+          if (shortestPathDist(p, testWalls) === Infinity) {
+            return { ok: false, reason: 'ห้ามวางรั้วปิดตาย! ผู้เล่นทุกคนต้องมีทางเดินไปถึงเส้นชัย' };
+          }
+        }
+        return { ok: true };
+      }
+
+      function checkWin(p) {
+        return (p.goalType === 'row' && p.r === p.goalVal) ||
+               (p.goalType === 'col' && p.c === p.goalVal);
+      }
+
+      function makeMove(r, c) {
+        if (winner !== null || aiThinking) return;
+        const valid = getValidMoves(currentTurn);
+        if (!valid.some(m => m.r === r && m.c === c)) return;
+
+        saveHistory();
+        clearError();
+        players[currentTurn].r = r;
+        players[currentTurn].c = c;
+
+        if (checkWin(players[currentTurn])) {
+          winner = currentTurn;
+          renderAll();
+          return;
+        }
+        advanceTurn();
+      }
+
+      function placeWall(r, c, orient) {
+        if (winner !== null || aiThinking) return;
+        const check = canPlaceWall(r, c, orient);
+        if (!check.ok) {
+          showError(check.reason);
+          return;
+        }
+        saveHistory();
+        clearError();
+        walls.push({ r, c, orient });
+        players[currentTurn].wallsLeft -= 1;
+        hoverWall = null;
+        actionMode = 'move';
+        advanceTurn();
+      }
+
+      function advanceTurn() {
+        currentTurn = (currentTurn + 1) % players.length;
+        renderAll();
+        if (winner === null && players[currentTurn].isAI) {
+          aiThinking = true;
+          renderStatus();
+          aiTimeout = setTimeout(runAIMove, 60);
+        }
+      }
+
+      // ===== Upgraded Minimax + Alpha-Beta Pruning + Wall Pruning AI =====
+      function evaluateState(pList, wList, aiIdx) {
+        const oppIdx = 1 - aiIdx;
+        const ai = pList[aiIdx];
+        const opp = pList[oppIdx];
+
+        if (checkWin(ai)) return 10000;
+        if (checkWin(opp)) return -10000;
+
+        const aiDist = shortestPathDist(ai, wList);
+        const oppDist = shortestPathDist(opp, wList);
+        if (aiDist === Infinity) return -9000;
+        if (oppDist === Infinity) return 9000;
+
+        const pathDiff = (oppDist - aiDist) * 10;
+        const wallDiff = (ai.wallsLeft - opp.wallsLeft) * 1.8;
+        const centerBonus = (4 - Math.abs(ai.c - 4)) * 0.15;
+        return pathDiff + wallDiff + centerBonus;
+      }
+
+      function getCandidateWalls(pList, wList, actingIdx, maxWalls = 7) {
+        const acting = pList[actingIdx];
+        const target = pList[1 - actingIdx];
+        if (acting.wallsLeft <= 0) return [];
+
+        const baseTargetDist = shortestPathDist(target, wList);
+        const baseActingDist = shortestPathDist(acting, wList);
+        const targetPath = getShortestPathCells(target, wList);
+
+        // Collect wall coordinates near the target's shortest path or near existing walls/pawns
+        const candidateKeys = new Set();
+        const addNear = (r, c) => {
+          for (let dr = -1; dr <= 0; dr++) {
+            for (let dc = -1; dc <= 0; dc++) {
+              const wr = r + dr;
+              const wc = c + dc;
+              if (wr >= 0 && wr < BOARD_SIZE - 1 && wc >= 0 && wc < BOARD_SIZE - 1) {
+                candidateKeys.add(`${wr},${wc}`);
+              }
+            }
+          }
+        };
+
+        for (let i = 0; i < Math.min(targetPath.length, 6); i++) {
+          addNear(targetPath[i].r, targetPath[i].c);
+        }
+        addNear(target.r, target.c);
+
+        const scored = [];
+        for (const key of candidateKeys) {
+          const [wr, wc] = key.split(',').map(Number);
+          for (const orient of ['H', 'V']) {
+            if (wallConflicts(wr, wc, orient, wList)) continue;
+            const nextWalls = [...wList, { r: wr, c: wc, orient }];
+            const newTargetDist = shortestPathDist(target, nextWalls);
+            const newActingDist = shortestPathDist(acting, nextWalls);
+            if (newTargetDist === Infinity || newActingDist === Infinity) continue;
+
+            const gain = (newTargetDist - baseTargetDist) - (newActingDist - baseActingDist);
+            if (gain >= 1) {
+              scored.push({ type: 'wall', r: wr, c: wc, orient, gain });
+            }
+          }
+        }
+
+        scored.sort((a, b) => b.gain - a.gain);
+        return scored.slice(0, maxWalls);
+      }
+
+      function getOrderedActions(pList, wList, turnIdx, aiIdx, maxWalls) {
+        const pawnMoves = getValidMoves(turnIdx, pList, wList).map(m => {
+          const testP = { ...pList[turnIdx], r: m.r, c: m.c };
+          const d = checkWin(testP) ? -1 : shortestPathDist(testP, wList);
+          return { type: 'move', r: m.r, c: m.c, dist: d };
+        });
+        pawnMoves.sort((a, b) => a.dist - b.dist);
+
+        // If winning move exists, return immediately
+        if (pawnMoves.length > 0 && pawnMoves[0].dist === -1) {
+          return [pawnMoves[0]];
+        }
+
+        const wallActions = getCandidateWalls(pList, wList, turnIdx, maxWalls);
+        // Interleave best pawn move first, then strong walls, then remaining pawn moves
+        return [pawnMoves[0], ...wallActions, ...pawnMoves.slice(1)].filter(Boolean);
+      }
+
+      function alphaBeta(pList, wList, depth, alpha, beta, maximizingPlayer, turnIdx, aiIdx, budget) {
+        budget.nodes++;
+        if (depth === 0 || checkWin(pList[0]) || checkWin(pList[1]) || budget.nodes >= budget.maxNodes) {
+          return evaluateState(pList, wList, aiIdx) + (maximizingPlayer ? 0 : 0);
+        }
+
+        const maxWalls = depth >= 2 ? 6 : 4;
+        const actions = getOrderedActions(pList, wList, turnIdx, aiIdx, maxWalls);
+        const nextTurn = 1 - turnIdx;
+
+        if (maximizingPlayer) {
+          let maxEval = -Infinity;
+          for (const act of actions) {
+            const nextPlayers = pList.map(p => ({ ...p }));
+            let nextWalls = wList;
+            if (act.type === 'move') {
+              nextPlayers[turnIdx].r = act.r;
+              nextPlayers[turnIdx].c = act.c;
+            } else {
+              nextWalls = [...wList, { r: act.r, c: act.c, orient: act.orient }];
+              nextPlayers[turnIdx].wallsLeft -= 1;
+            }
+            const ev = alphaBeta(nextPlayers, nextWalls, depth - 1, alpha, beta, false, nextTurn, aiIdx, budget);
+            if (ev > maxEval) maxEval = ev;
+            if (ev > alpha) alpha = ev;
+            if (beta <= alpha) break;
+          }
+          return maxEval;
+        } else {
+          let minEval = Infinity;
+          for (const act of actions) {
+            const nextPlayers = pList.map(p => ({ ...p }));
+            let nextWalls = wList;
+            if (act.type === 'move') {
+              nextPlayers[turnIdx].r = act.r;
+              nextPlayers[turnIdx].c = act.c;
+            } else {
+              nextWalls = [...wList, { r: act.r, c: act.c, orient: act.orient }];
+              nextPlayers[turnIdx].wallsLeft -= 1;
+            }
+            const ev = alphaBeta(nextPlayers, nextWalls, depth - 1, alpha, beta, true, nextTurn, aiIdx, budget);
+            if (ev < minEval) minEval = ev;
+            if (ev < beta) beta = ev;
+            if (beta <= alpha) break;
+          }
+          return minEval;
+        }
+      }
+
+      function runAIMove() {
+        aiThinking = false;
+        if (winner !== null) return;
+
+        const aiIdx = currentTurn;
+        const depth = aiDifficulty === 'easy' ? 1 : (aiDifficulty === 'medium' ? 2 : 3);
+        const maxWalls = aiDifficulty === 'easy' ? 4 : (aiDifficulty === 'medium' ? 7 : 8);
+        const budget = { nodes: 0, maxNodes: aiDifficulty === 'hard' ? 1800 : 800 };
+
+        const actions = getOrderedActions(players, walls, aiIdx, aiIdx, maxWalls);
+        let bestAction = actions[0];
+        let bestScore = -Infinity;
+
+        // Easy mode has slight randomness so it feels forgiving
+        if (aiDifficulty === 'easy' && actions.length > 1 && Math.random() < 0.25) {
+          const pawnOnly = actions.filter(a => a.type === 'move');
+          bestAction = pawnOnly[Math.min(1, pawnOnly.length - 1)] || actions[0];
+        } else {
+          for (const act of actions) {
+            const nextPlayers = players.map(p => ({ ...p }));
+            let nextWalls = walls;
+            if (act.type === 'move') {
+              nextPlayers[aiIdx].r = act.r;
+              nextPlayers[aiIdx].c = act.c;
+              if (checkWin(nextPlayers[aiIdx])) {
+                bestAction = act;
+                break;
+              }
+            } else {
+              nextWalls = [...walls, { r: act.r, c: act.c, orient: act.orient }];
+              nextPlayers[aiIdx].wallsLeft -= 1;
+            }
+
+            const score = depth <= 1
+              ? evaluateState(nextPlayers, nextWalls, aiIdx)
+              : alphaBeta(nextPlayers, nextWalls, depth - 1, bestScore, Infinity, false, 1 - aiIdx, aiIdx, budget);
+
+            if (score > bestScore) {
+              bestScore = score;
+              bestAction = act;
+            }
+          }
+        }
+
+        saveHistory();
+        if (bestAction.type === 'wall') {
+          walls.push({ r: bestAction.r, c: bestAction.c, orient: bestAction.orient });
+          players[aiIdx].wallsLeft -= 1;
+        } else {
+          players[aiIdx].r = bestAction.r;
+          players[aiIdx].c = bestAction.c;
+          if (checkWin(players[aiIdx])) {
+            winner = aiIdx;
+            renderAll();
+            return;
+          }
+        }
+        advanceTurn();
+      }
+
+      // ===== Rendering =====
+      function getWallFromPointer(clientX, clientY, orient) {
+        const rect = boardGrid.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+        const totalUnits = 10.92;
+        const step = 1.24;
+        const ux = nx * totalUnits;
+        const uy = ny * totalUnits;
+
+        if (orient === 'H') {
+          const wr = Math.max(0, Math.min(BOARD_SIZE - 2, Math.round((uy - 1.12) / step)));
+          const wc = Math.max(0, Math.min(BOARD_SIZE - 2, Math.floor(ux / step)));
+          return { r: wr, c: wc, orient: 'H' };
+        } else {
+          const wr = Math.max(0, Math.min(BOARD_SIZE - 2, Math.floor(uy / step)));
+          const wc = Math.max(0, Math.min(BOARD_SIZE - 2, Math.round((ux - 1.12) / step)));
+          return { r: wr, c: wc, orient: 'V' };
+        }
+      }
+
+      function renderAll() {
+        renderBoard();
+        renderStatus();
+        renderActions();
+        renderPlayers();
+        renderVictory();
+        btnUndo.disabled = history.length === 0 || aiThinking;
+      }
+
+      function renderBoard() {
+        boardWrapper.querySelectorAll('.goal-edge').forEach(el => el.remove());
+        for (const p of players) {
+          const edge = document.createElement('div');
+          edge.className = `goal-edge ${p.edge}`;
+          edge.style.background = p.color;
+          boardWrapper.appendChild(edge);
+        }
+
+        boardGrid.innerHTML = '';
+        const isHumanTurn = winner === null && !players[currentTurn].isAI && !aiThinking;
+        const validMoves = (isHumanTurn && actionMode === 'move') ? getValidMoves(currentTurn) : [];
+        const isWallMode = isHumanTurn && (actionMode === 'H' || actionMode === 'V');
+
+        for (let gr = 0; gr < 17; gr++) {
+          for (let gc = 0; gc < 17; gc++) {
+            const isCellRow = gr % 2 === 0;
+            const isCellCol = gc % 2 === 0;
+
+            if (isCellRow && isCellCol) {
+              const r = gr / 2;
+              const c = gc / 2;
+              const cell = document.createElement('div');
+              cell.className = 'cell';
+
+              const isValid = validMoves.some(m => m.r === r && m.c === c);
+              if (isValid) {
+                cell.classList.add('valid-move');
+                cell.addEventListener('click', () => makeMove(r, c));
+              }
+
+              const occupant = players.find(p => p.r === r && p.c === c);
+              if (occupant) {
+                const pawn = document.createElement('div');
+                pawn.className = 'pawn' + (occupant.id === currentTurn && winner === null ? ' active-turn' : '');
+                pawn.style.background = occupant.color;
+                pawn.title = occupant.name;
+                cell.appendChild(pawn);
+              }
+
+              boardGrid.appendChild(cell);
+            } else {
+              const groove = document.createElement('div');
+              groove.className = 'groove' + (isWallMode ? ' wall-target' : '');
+              boardGrid.appendChild(groove);
+            }
+          }
+        }
+
+        boardGrid.style.cursor = isWallMode ? 'pointer' : '';
+
+        boardGrid.onmousemove = (e) => {
+          if (!isWallMode) return;
+          const next = getWallFromPointer(e.clientX, e.clientY, actionMode);
+          if (!next) return;
+          if (!hoverWall || hoverWall.r !== next.r || hoverWall.c !== next.c || hoverWall.orient !== next.orient) {
+            hoverWall = next;
+            renderWallPieces();
+          }
+        };
+
+        boardGrid.onclick = (e) => {
+          if (!isWallMode) return;
+          const targetWall = getWallFromPointer(e.clientX, e.clientY, actionMode);
+          if (targetWall) {
+            placeWall(targetWall.r, targetWall.c, targetWall.orient);
+          }
+        };
+
+        boardGrid.onmouseleave = () => {
+          if (hoverWall) {
+            hoverWall = null;
+            renderWallPieces();
+          }
+        };
+
+        renderWallPieces();
+      }
+
+      function renderWallPieces() {
+        boardGrid.querySelectorAll('.wall-piece').forEach(el => el.remove());
+
+        const totalUnits = 10.92;
+        const cellPct = (1 / totalUnits) * 100;
+        const groovePct = (0.24 / totalUnits) * 100;
+        const stepPct = cellPct + groovePct;
+
+        const createWallEl = (w, extraClass = '') => {
+          const el = document.createElement('div');
+          el.className = 'wall-piece ' + extraClass;
+          if (w.orient === 'H') {
+            el.style.top = `${w.r * stepPct + cellPct}%`;
+            el.style.height = `${groovePct}%`;
+            el.style.left = `${w.c * stepPct}%`;
+            el.style.width = `${cellPct * 2 + groovePct}%`;
+          } else {
+            el.style.left = `${w.c * stepPct + cellPct}%`;
+            el.style.width = `${groovePct}%`;
+            el.style.top = `${w.r * stepPct}%`;
+            el.style.height = `${cellPct * 2 + groovePct}%`;
+          }
+          return el;
+        };
+
+        for (const w of walls) {
+          boardGrid.appendChild(createWallEl(w));
+        }
+
+        if (hoverWall && winner === null && !players[currentTurn].isAI) {
+          const check = canPlaceWall(hoverWall.r, hoverWall.c, hoverWall.orient);
+          boardGrid.appendChild(createWallEl(hoverWall, check.ok ? 'preview-ok' : 'preview-bad'));
+        }
+      }
+
+      function renderStatus() {
+        const p = players[currentTurn];
+        turnDot.style.background = p.color;
+        if (winner !== null) {
+          const wp = players[winner];
+          turnDot.style.background = wp.color;
+          turnLabel.textContent = `ผู้ชนะ: ${wp.name}`;
+          statusHint.textContent = 'กด "เริ่มใหม่" หรือ "เล่นอีกครั้ง" เพื่อเริ่มเกมใหม่';
+          return;
+        }
+        turnLabel.textContent = `ตาของ: ${p.name}`;
+        if (aiThinking || p.isAI) {
+          statusHint.textContent = 'บอทกำลังคำนวณเส้นทางล่วงหน้า...';
+        } else if (actionMode === 'move') {
+          statusHint.textContent = 'คลิกช่องสีเขียวบนกระดานเพื่อเดินหมาก';
+        } else {
+          statusHint.textContent = `เลื่อนเมาส์หรือแตะบนกระดานเพื่อวางรั้ว${actionMode === 'H' ? 'แนวนอน' : 'แนวตั้ง'}`;
+        }
+      }
+
+      function renderActions() {
+        const p = players[currentTurn];
+        const disabled = winner !== null || p.isAI || aiThinking;
+        const noWalls = p.wallsLeft <= 0;
+
+        document.getElementById('act-move').disabled = disabled;
+        document.getElementById('act-wall-h').disabled = disabled || noWalls;
+        document.getElementById('act-wall-v').disabled = disabled || noWalls;
+
+        document.querySelectorAll('.action-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.action === actionMode && !disabled);
+        });
+      }
+
+      function renderPlayers() {
+        playersList.innerHTML = '';
+        for (const p of players) {
+          const row = document.createElement('div');
+          row.className = 'player-row' + (p.id === currentTurn && winner === null ? ' current' : '');
+
+          const info = document.createElement('div');
+          info.className = 'player-info';
+
+          const badge = document.createElement('span');
+          badge.className = 'player-badge';
+          badge.style.background = p.color;
+
+          const textWrap = document.createElement('div');
+          const nameEl = document.createElement('div');
+          nameEl.className = 'player-name';
+          nameEl.textContent = p.name;
+
+          const goalEl = document.createElement('div');
+          goalEl.className = 'player-goal';
+          goalEl.textContent = p.goalLabel;
+
+          textWrap.appendChild(nameEl);
+          textWrap.appendChild(goalEl);
+          info.appendChild(badge);
+          info.appendChild(textWrap);
+
+          const countEl = document.createElement('span');
+          countEl.className = 'wall-count';
+          countEl.textContent = `รั้ว ${p.wallsLeft}`;
+
+          row.appendChild(info);
+          row.appendChild(countEl);
+          playersList.appendChild(row);
+        }
+      }
+
+      function renderVictory() {
+        if (winner === null) {
+          victoryBanner.classList.remove('visible');
+          return;
+        }
+        const wp = players[winner];
+        victoryTitle.textContent = `${wp.name} ชนะเกมนี้!`;
+        victorySubtitle.textContent = 'พาหมากข้ามไปถึงแถวเส้นชัยได้สำเร็จ';
+        victoryBanner.classList.add('visible');
+      }
+
+      function setActionMode(mode) {
+        if (winner !== null || players[currentTurn].isAI) return;
+        if ((mode === 'H' || mode === 'V') && players[currentTurn].wallsLeft <= 0) {
+          showError('คุณใช้รั้วครบหมดแล้ว');
+          return;
+        }
+        clearError();
+        actionMode = mode;
+        hoverWall = null;
+        renderBoard();
+        renderStatus();
+        renderActions();
+      }
+
+      // Event Listeners
+      document.querySelectorAll('[data-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          initGame(btn.dataset.mode);
+        });
+      });
+
+      document.querySelectorAll('[data-diff]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-diff]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          aiDifficulty = btn.dataset.diff;
+          initGame('ai');
+        });
+      });
+
+      document.getElementById('btn-new-game').addEventListener('click', () => initGame(gameMode));
+      document.getElementById('btn-play-again').addEventListener('click', () => initGame(gameMode));
+      document.getElementById('btn-undo').addEventListener('click', undo);
+
+      document.querySelectorAll('.action-btn').forEach(btn => {
+        btn.addEventListener('click', () => setActionMode(btn.dataset.action));
+      });
+
+      document.getElementById('btn-rules').addEventListener('click', () => rulesModal.classList.add('open'));
+      document.getElementById('btn-close-rules').addEventListener('click', () => rulesModal.classList.remove('open'));
+      rulesModal.addEventListener('click', (e) => {
+        if (e.target === rulesModal) rulesModal.classList.remove('open');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (rulesModal.classList.contains('open')) {
+          if (e.key === 'Escape') rulesModal.classList.remove('open');
+          return;
+        }
+        const k = e.key.toLowerCase();
+        if (k === 'm') setActionMode('move');
+        else if (k === 'h') setActionMode('H');
+        else if (k === 'v') setActionMode('V');
+      });
+
+      // Start initial game
+      initGame('ai');
+    })();
+  </script>
+</body>
+</html>
